@@ -1,0 +1,10 @@
+opencv-python
+opencv-python-headless 
+scikit-image 
+scikit-learn
+plotly 
+matplotlib 
+torch 
+torchvision 
+timm
+albumentations
