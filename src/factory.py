@@ -62,6 +62,27 @@ def plot_data(*, X, y, bad, wl)->None:
     ax.set_xlabel("Wavelength (nm)"); ax.set_ylabel("Reflectance"); ax.legend()
     plt.show()
 
+
+def plot_to_check_outliers(*,y_clean, T, t2, t2_lim, q_limit, Q):
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4))
+    # score plot
+    for lab, c in [(0, "tab:blue"), (1, "tab:red")]:
+        m = y_clean == lab
+        ax[0].scatter(T[m, 0], T[m, 1], s=12, c=c, alpha=0.6, label=f"label {lab}")
+    ax[0].set_xlabel("PC1"); ax[0].set_ylabel("PC2"); ax[0].legend()
+
+    # influence plot
+    ax[1].scatter(t2, Q, s=12, c="gray")
+    ax[1].axvline(t2_lim, c="r", ls="--"); ax[1].axhline(q_limit, c="r", ls="--")
+    ax[1].set_xscale("log"); ax[1].set_yscale("log");
+    ax[1].set_xlabel("Hotelling T² "); ax[1].set_ylabel("Q residual")
+    plt.show()
+
+def plot_outlier_against_single_sample(*, meta_clean, X_clean, wl):
+    i = np.where(meta_clean.img_id == "IMG_421.jpg")[0][0]
+    plt.plot(wl, X_clean.T, c="lightgray", lw=0.3)
+    plt.plot(wl, X_clean[i], c="r"); plt.show()
+
 # Function to isolate spikes
 def repair_isolate_spikes(*, X_clean, wl)->None:
     """
@@ -71,13 +92,14 @@ def repair_isolate_spikes(*, X_clean, wl)->None:
         X_clean ->
         wl -> The Wavelength
     Return: 
-        X_clean
+        X_out
     """
-    for i in range(len(X_clean)):
-        spike = X_clean[i] > 1
+    X_out = X_clean.copy()
+    for i in range(len(X_out)):
+        spike = X_out[i] > 1
         if 0 < spike.sum() <= 2:
-            X_clean[i, spike] = np.interp(wl[spike], wl[~spike], X_clean[i, ~spike])
-    return X_clean
+            X_out[i, spike] = np.interp(wl[spike], wl[~spike], X_out[i, ~spike])
+    return X_out
 
 
     

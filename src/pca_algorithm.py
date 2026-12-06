@@ -24,11 +24,11 @@ class PCACalcs:
         pca = PCA(n_components=k).fit(X_clean) # Centers the data automatically scores
         T = pca.transform(X_clean)
         ev = pca.explained_variance_
-        n = len(X_clean)
-        return T, k ,pca, pca_full, ev, n
+        number_of_samples = len(X_clean)
+        return T, k ,pca, pca_full, ev, number_of_samples
 
     @staticmethod
-    def hotelling(*, T, ev, n, k:int =3)->None:
+    def hotelling(*, T, ev, n, k:int)->None:
         """
         Hotelling T² and its 90% limit 
             t2 = (T**2 / ev)
@@ -39,13 +39,12 @@ class PCACalcs:
             t2, t2_lim
         """
         t2 = (T**2 / ev).sum(axis=1)
-        print(f"n {n} k{k}")
         t2_lim = stats.f.ppf(0.99, k, n - k) * k * (n**2 - 1) / (n * (n - k))
 
         return t2, t2_lim
 
     @staticmethod
-    def q_residual(*, pca, pca_full,X_clean, T, t2, t2_limit, k:int =3, limit:float =0.99)->None:
+    def q_residual(*, pca, pca_full,X_clean, T, t2, t2_limit, k:int, limit:float =0.99)->None:
         """
         Q residual and its 99% limit (Jackson Mudholkar)
         

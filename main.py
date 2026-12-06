@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 import pandas as pd
 import numpy as np
-from src import check_for_NaN_duplication_and_sanity, plot_data
+from src import check_for_NaN_duplication_and_sanity, plot_data, plot_to_check_outliers, plot_outlier_against_single_sample
 from src import repair_isolate_spikes
 from src import PCACalcs
 
@@ -34,20 +34,18 @@ else:
 
     # Repair isolated spikes
     X_clean = X.copy()
-    X_clean_full = repair_isolate_spikes(X_clean=X_clean, wl=wl)
-
+    X_out = repair_isolate_spikes(X_clean=X_clean, wl=wl)
     # plot data
-    #plot_data(X=X, y=y, bad=bad,wl=wl, X_clean_full=X_clean_full)
-
-        
+    #plot_data(X=X, y=y, bad=bad,wl=wl, X_clean_full=X_out)
+ 
     # Drop rows that are still physically impossible 
-    keep = (X_clean_full.min(axis=1) >= 0) & (X_clean_full.max(axis=1) <= 1)
+    keep = (X_out.min(axis=1) >= 0) & (X_out.max(axis=1) <= 1)
     print("Dropped: ", df.loc[~keep, "img_id"].tolist())
 
-    X_clean_full = X_clean_full[keep]
+    X_clean = X_out[keep]
     y_clean = y[keep]
     meta_clean = meta[keep].reset_index(drop=True)
-    print(X_clean_full.shape)
+    print(X_clean.shape)
 
     # Check the duplicate ID
     print("Check again the duplicated ID:")
@@ -55,17 +53,26 @@ else:
 
     # --- PCA ---
     # Remove Outliers with PCA algorithm
-    T, k ,pca, pca_full, ev, n = PCACalcs.pca(X_clean=X_clean)
+    T, k ,pca, pca_full, ev, number_of_samples = PCACalcs.pca(X_clean=X_clean)
 
-    print(f"pca {pca} k{k}")
-
+    print("PCA k: ", k)
     # --- Applying Hotelling T² and its 99% limit ---
-    t2, t2_lim = PCACalcs.hotelling(T=T,ev=ev, n=n)
+    t2, t2_lim = PCACalcs.hotelling(T=T,ev=ev, n=number_of_samples, k=k)
 
     # --- Q calculating the residual and its 99% limit (Jackson - Mudholkar) ---
-    Q,flag_t2, flag_q, q_limit = PCACalcs.q_residual(pca=pca, pca_full=pca_full, X_clean=X_clean, T=T, t2=t2, t2_limit=t2_lim)
+    Q,flag_t2, flag_q, q_limit = PCACalcs.q_residual(pca=pca, pca_full=pca_full, X_clean=X_clean, T=T, t2=t2, t2_limit=t2_lim, k=k)
     print("T2 flagged: ", flag_t2.sum(), " Q flagged: ", flag_q.sum(), " Both: ", (flag_t2 & flag_q).sum())
+    print(f"T2 limit (99%): {t2_lim:.2f}")
+    print(f"Q limit (99%): {q_limit:.5f} (RMS per wavelength: {np.sqrt(q_limit/X_clean.shape[1]):.4f})")
 
+    plot_to_check_outliers(y_clean=y_clean, T=T, t2=t2, t2_lim=t2_lim, q_limit=q_limit, Q=Q)
 
-   
-        
+    plot_outlier_against_single_sample(meta_clean=meta_clean, X_clean=X_clean, wl=wl)
+
+    outliers_to_remove = ["IMG_421.jpg"]
+    mask = ~meta_clean.img_id.isin(outliers_to_remove)
+
+    X_clean = X_clean[mask.values]
+    y_clean = y_clean[mask.values]
+    meta_clean = meta_clean[mask].reset_index(drop=True)
+    print(X_clean.shape, y_clean.shape, meta_clean.shape)
