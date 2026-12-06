@@ -3,8 +3,9 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 from src import check_for_NaN_duplication_and_sanity, plot_data, plot_to_check_outliers, plot_outlier_against_single_sample
-from src import repair_isolate_spikes
+from src import repair_isolate_spikes, plot_preprocessed_data
 from src import PCACalcs
+from src import Absorbance, SNV, MSC, SavGol
 
 # 1. Definir diretórios do projeto
 project_directory = Path.cwd()
@@ -76,3 +77,15 @@ else:
     y_clean = y_clean[mask.values]
     meta_clean = meta_clean[mask].reset_index(drop=True)
     print(X_clean.shape, y_clean.shape, meta_clean.shape)
+
+    # Apply preprocessing methods and plot the results
+    panels = {
+        "Raw": X_clean,
+        "Absorbance": Absorbance().fit_transform(X_clean),
+        "SNV": SNV().fit_transform(X_clean),
+        "MSC": MSC().fit(X_clean).transform(X_clean),
+        "SG 1st derivative": SavGol(11, 2, 1).fit_transform(X_clean),
+        "SG 2nd derivative": SavGol(11, 2, 2).fit_transform(X_clean)
+    }
+
+    plot_preprocessed_data(X_clean=X_clean, y_clean=y_clean, wl=wl, panels=panels)

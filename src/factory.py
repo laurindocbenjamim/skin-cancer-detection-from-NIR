@@ -83,6 +83,17 @@ def plot_outlier_against_single_sample(*, meta_clean, X_clean, wl):
     plt.plot(wl, X_clean.T, c="lightgray", lw=0.3)
     plt.plot(wl, X_clean[i], c="r"); plt.show()
 
+def plot_preprocessed_data(*, X_clean, y_clean, wl, panels):
+
+    fig, axes = plt.subplots(2, 3, figsize=(14, 7))
+    for ax, (name, Z) in zip(axes.ravel(), panels.items()):
+        ax.plot(wl, Z.T, c="lightgray", lw=0.3)
+        ax.plot(wl, Z[y_clean == 0].mean(axis=0), c="tab:blue", lw=2)
+        ax.plot(wl, Z[y_clean == 1].mean(axis=0), c="tab:red", lw=2)
+        ax.set_title(name)
+    plt.tight_layout(); plt.show()
+
+
 # Function to isolate spikes
 def repair_isolate_spikes(*, X_clean, wl)->None:
     """

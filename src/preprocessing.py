@@ -46,7 +46,7 @@ class MSC(BaseEstimator, TransformerMixin):
     """
 
     def fit(self, X, y=None):
-        self.reference_ = np.mean(X, float).mean(axis=0) # Learned from training data
+        self.reference_ = np.asarray(X, float).mean(axis=0) # Learned from training data
         return self
 
     def transform(self, X):
@@ -64,24 +64,24 @@ class MSC(BaseEstimator, TransformerMixin):
             out[i] = (x - a) / b # Correct the spectrum
         return out
     
-    class SavGol(BaseEstimator, TransformerMixin):
+class SavGol(BaseEstimator, TransformerMixin):
+    """
+    A class to apply Savitzky-Golay filter for smoothing and differentiation.
+    """
+
+    def __init__(self, window=11, polyorder=2, deriv=0):
+        self.window, self.polyorder, self.deriv = window, polyorder, deriv
+
+    def fit(self, X, y=None): return self
+
+    def transform(self, X):
         """
-        A class to apply Savitzky-Golay filter for smoothing and differentiation.
+        Apply Savitzky-Golay filter to the input data.
+        Params:
+            X -> The input data to be transformed.
+        Return:
+            The transformed data after applying Savitzky-Golay filter.
         """
-
-        def __init__(self, window=11, polyorder=2, deriv=0):
-            self.window, self.polyorder, self.deriv = window, polyorder, deriv
-
-        def fit(self, X, y=None):
-            return self
-
-        def transform(self, X):
-            """
-            Apply Savitzky-Golay filter to the input data.
-            Params:
-                X -> The input data to be transformed.
-            Return:
-                The transformed data after applying Savitzky-Golay filter.
-            """
-            return savgol_filter(X, self.window_length, self.polyorder, deriv=self.deriv)
+        return savgol_filter(np.asarray(X, float), self.window, self.polyorder, deriv=self.deriv, axis=1)
+        
     
