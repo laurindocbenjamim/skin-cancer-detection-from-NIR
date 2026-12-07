@@ -1,4 +1,5 @@
 
+import os
 from matplotlib import axis
 import pandas as pd
 import numpy as np
@@ -111,6 +112,14 @@ def repair_isolate_spikes(*, X_clean, wl)->None:
         if 0 < spike.sum() <= 2:
             X_out[i, spike] = np.interp(wl[spike], wl[~spike], X_out[i, ~spike])
     return X_out
+
+def save_spectrum(X_clean, y_clean,meta_clean, wl, removed):
+    # Save the cleaned data
+        os.makedirs("datasets/interim", exist_ok=True)
+        np.savez("datasets/interim/clean.npz",
+                 X=X_clean, y=y_clean, wl=wl,
+                 ids=meta_clean.img_id.values, diagnosis=meta_clean.diagnosis.values)
+        pd.Series(removed, name="reason").to_csv("datasets/interim/removed_samples.csv")
 
 
     

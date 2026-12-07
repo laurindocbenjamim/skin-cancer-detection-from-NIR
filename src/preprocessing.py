@@ -83,5 +83,24 @@ class SavGol(BaseEstimator, TransformerMixin):
             The transformed data after applying Savitzky-Golay filter.
         """
         return savgol_filter(np.asarray(X, float), self.window, self.polyorder, deriv=self.deriv, axis=1)
-        
+
+class Trim(BaseEstimator, TransformerMixin):
+    """
+    A class to trim the edges of the spectra.
+    Remove n wavelengths from each edge (use n = window // 2 after Savgol).
+    """
+    def __init__(self, n=5):
+        self.n = n
+
+    def fit(self, X, y=None): return self
+
+    def transform(self, X):
+        """
+        Trim the edges of the input data.
+        Params:
+            X -> The input data to be transformed.
+        Return:
+            The transformed data after trimming the edges.
+        """
+        return np.asarray(X, float)[:, self.n:-self.n]
     

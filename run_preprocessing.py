@@ -13,9 +13,6 @@ project_directory = Path.cwd()
 datasets_path = os.path.join(project_directory, "datasets", "I+NIR-SC-UFES.csv")
 
 # Pastas de saída organizadas por etapa
-clean_output_dir = os.path.join(project_directory, "datasets", "1_clean_preprocessed_images")
-aug_output_dir = os.path.join(project_directory, "datasets", "2_augmented_train_images")
-
 if not os.path.exists(datasets_path):
     print(f"Dataset não encontrada: {datasets_path}")
 else:
@@ -54,29 +51,25 @@ else:
     print(meta_clean[meta_clean.img_id.duplicated(keep=False)])
 
     # --- PCA ---
+    """
+    The script bellow was shifted from a class to make the project more organized and clean
+
     # Remove Outliers with PCA algorithm
-    #T, k ,pca, pca_full, ev, number_of_samples = PCACalcs.pca(X_clean=X_clean)
-
-    # --- Applying Hotelling T² and its 99% limit ---
-    #t2, t2_lim = PCACalcs.hotelling(T=T,ev=ev, n=number_of_samples, k=k)
-
-    # --- Q calculating the residual and its 99% limit (Jackson - Mudholkar) ---
-    #Q,flag_t2, flag_q, q_limit = PCACalcs.q_residual(pca=pca, pca_full=pca_full, X_clean=X_clean, T=T, t2=t2, t2_limit=t2_lim, k=k)
-    #print("T2 flagged: ", flag_t2.sum(), " Q flagged: ", flag_q.sum(), " Both: ", (flag_t2 & flag_q).sum())
-    #print(f"T2 limit (99%): {t2_lim:.2f}")
-    #print(f"Q limit (99%): {q_limit:.5f} (RMS per wavelength: {np.sqrt(q_limit/X_clean.shape[1]):.4f})")
-
-    #plot_to_check_outliers(y_clean=y_clean, T=T, t2=t2, t2_lim=t2_lim, q_limit=q_limit, Q=Q)
-
-    #plot_outlier_against_single_sample(meta_clean=meta_clean, X_clean=X_clean, wl=wl)
+        T, k ,pca, pca_full, ev, number_of_samples = PCACalcs.pca(X_clean=X_clean)
     
-    outliers_to_remove = ["IMG_421.jpg"]
-    mask = ~meta_clean.img_id.isin(outliers_to_remove)
-
-    X_clean = X_clean[mask.values]
-    y_clean = y_clean[mask.values]
-    meta_clean = meta_clean[mask].reset_index(drop=True)
-    print(X_clean.shape, y_clean.shape, meta_clean.shape)
+        # --- Applying Hotelling T² and its 99% limit ---
+        t2, t2_lim = PCACalcs.hotelling(T=T,ev=ev, n=number_of_samples, k=k)
+    
+        # --- Q calculating the residual and its 99% limit (Jackson - Mudholkar) ---
+        Q,flag_t2, flag_q, q_limit = PCACalcs.q_residual(pca=pca, pca_full=pca_full, X_clean=X_clean, T=T, t2=t2, t2_limit=t2_lim, k=k)
+        print("T2 flagged: ", flag_t2.sum(), " Q flagged: ", flag_q.sum(), " Both: ", (flag_t2 & flag_q).sum())
+        print(f"T2 limit (99%): {t2_lim:.2f}")
+        print(f"Q limit (99%): {q_limit:.5f} (RMS per wavelength: {np.sqrt(q_limit/X_clean.shape[1]):.4f})")
+    
+        plot_to_check_outliers(y_clean=y_clean, T=T, t2=t2, t2_lim=t2_lim, q_limit=q_limit, Q=Q)
+    
+        plot_outlier_against_single_sample(meta_clean=meta_clean, X_clean=X_clean, wl=wl)
+    """
 
     det = PCAOutlierDetector(k=3, confidence=0.99).fit(X_clean)
     flag_t2, flag_q = det.flags(X_clean)
@@ -84,6 +77,21 @@ else:
     print(f"T2 limit: {det.t2_lim_:.2f}")
     print(f"Q limit: {det.q_limit_:.5f}")
     t2, Q = det.score_samples(X_clean) # for plotting
+
+    # Record why each spectrum was removed
+    removed = {
+        "IMG_215.jpg": "Negative values, near-zero signal",
+        "IMG_421.jpg": "reflectance ~0.55 (4x typical), T2 ~350",
+        "IMG_216.jpg": "near-zero signal (min 0.007, mean 0.044)",
+    }
+    outliers_to_remove = ["IMG_421.jpg", "IMG_216.jpg"]
+    mask = ~meta_clean.img_id.isin(outliers_to_remove)
+    
+    X_clean = X_clean[mask.values]
+    y_clean = y_clean[mask.values]
+    meta_clean = meta_clean[mask].reset_index(drop=True)
+    print(X_clean.shape, y_clean.shape, meta_clean.shape)
+
 
     # Apply preprocessing methods and plot the results
     panels = {
@@ -95,4 +103,17 @@ else:
         "SG 2nd derivative": SavGol(11, 2, 2).fit_transform(X_clean)
     }
 
+    d1 = SavGol(11, 2, 1).fit_transform(X_clean)[:, 5:-5]
+    wl_d1 = wl[5:-5]
+
     plot_preprocessed_data(X_clean=X_clean, y_clean=y_clean, wl=wl, panels=panels)
+
+    # Save the cleaned data
+    os.makedirs("datasets/interim", exist_ok=True)
+    np.savez("datasets/interim/clean.npz",
+                X=X_clean, y=y_clean, wl=wl,
+                ids=meta_clean.img_id.values.astype(str), 
+                diagnosis=meta_clean.diagnosis.values.astype(str))
+    pd.Series(removed, name="reason").to_csv("datasets/interim/removed_samples.csv")
+
+    
